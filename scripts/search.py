@@ -1,5 +1,8 @@
 """Read-only Russian academic writing lookup. Python standard library only."""
 import argparse
+import gzip
+import hashlib
+import tempfile
 import json
 import os
 from pathlib import Path
@@ -112,28 +115,37 @@ def main():
     args=cli.parse_args()
     if not 1<=args.limit<=10 or args.offset<0:
         cli.error("limit 1..10, offset >= 0")
+    scratch=None
     if args.db:
         if not args.db.is_file():
             cli.error("Index missing. Check --db or PTB_KNOWLEDGE_DB.")
         db=sqlite3.connect(args.db.resolve().as_uri()+"?mode=ro",uri=True)
     else:
-        db=sqlite3.connect(":memory:")
-        db.executescript("""
-            CREATE TABLE meta(key TEXT PRIMARY KEY,value TEXT);
-            INSERT INTO meta VALUES ('skipped','{}');
-            CREATE TABLE item(id TEXT PRIMARY KEY,kind TEXT,tier TEXT,work TEXT,form TEXT,
-                purpose TEXT,boundary TEXT,evidence TEXT,origin TEXT);
-        """)
-        data=json.loads(Path(__file__).with_name("examples.json").read_text("utf-8"))
-        for ident,kind,form,action,limit in data:
-            db.execute("INSERT INTO item VALUES (?,?,?,?,?,?,?,?,?)",
-                (ident,kind,"demo","DEMO",form,action,limit,'{"fictional":true}',"examples.json#"+ident))
+        bundle=Path(__file__).resolve().parents[1]/"knowledge.sqlite.gz"
+        if not bundle.is_file():
+            cli.error("Missing knowledge.sqlite.gz. Download the whole skill directory.")
+        compressed=bundle.read_bytes()
+        if hashlib.sha256(compressed).hexdigest()!="1e9e11a5c9ef6011a56f0491b31c8ab6bbc68dccc0e3c33149d10b487b28f47e":
+            cli.error("Unexpected knowledge bundle. Download script and data from the same version.")
+        raw=gzip.decompress(compressed)
+        if hasattr(sqlite3.Connection,"deserialize"):
+            db=sqlite3.connect(":memory:")
+            db.deserialize(raw)
+        else:
+            scratch=tempfile.TemporaryDirectory()
+            copy=Path(scratch.name)/"knowledge.sqlite"
+            copy.write_bytes(raw)
+            db=sqlite3.connect(copy.as_uri()+"?mode=ro",uri=True)
+    db.execute("PRAGMA trusted_schema=OFF")
+    db.execute("PRAGMA query_only=ON")
     try:
         result=search(db,args)
-        result["mode"]="local" if args.db else "demo"
+        result["mode"]="local" if args.db else "bundled"
         print(json.dumps(result,ensure_ascii=False))
     finally:
         db.close()
+        if scratch is not None:
+            scratch.cleanup()
 
 
 if __name__=="__main__":

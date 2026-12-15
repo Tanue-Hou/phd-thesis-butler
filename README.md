@@ -1,31 +1,39 @@
-# PTB Knowledge · 俄语学术写作检索
+# PTB Knowledge · 俄语学术写作知识库
 
-**v5.5.0 · 本地运行 · Python 3.10+ · 无第三方依赖**
+**v5.5.1 · 完整索引随包提供 · Windows / macOS / Linux · Python 3.10+**
 
-为智能体提供俄语论文句型、搭配、章节衔接和论证方法。可用于核对作者已有草稿。这个版本只提供本地 Skill，已经移除旧网站和 MCP 服务端代码。
+下载 [完整 Skill 压缩包](https://github.com/Tanue-Hou/phd-thesis-butler/archive/refs/heads/main.zip)，解压并将目录改名为 `ptb-knowledge`。把整个目录放入智能体的技能目录。Codex 使用 `~/.codex/skills/ptb-knowledge/`。在新会话中加载技能，旧版用户请同时更新脚本与数据库。
 
-## 两分钟试用
+> 使用 $ptb-knowledge，帮我找三个俄语论文中限定实验结论适用范围的表达，说明它们的语法要求和证据边界。
 
-下载仓库，解压后在根目录运行
+## 本机试用
+
+进入解压目录后运行（macOS 可用 `python3`，Windows 可用 `py -3`）。
 
 ```sh
+python -X utf8 scripts/search.py --summary
 python -X utf8 scripts/search.py --kind phrase --query "с учетом"
 python -X utf8 scripts/search.py --kind template --query "研究目的"
-python -X utf8 scripts/search.py --summary
+python -X utf8 scripts/search.py --kind frame --query "方法选择" --limit 3
 ```
 
-第一条返回 **с учётом различий между группами**，并说明属格和工具格的使用。输出为 JSON。每次默认返回三条，使用 `--offset` 翻页。
+返回 JSON，默认 `mode=bundled`。脚本校验随包索引后只读检索。无需 API、第三方 Python 包、服务器或原电脑。没有内存反序列化支持时会使用临时目录。可以用 `--db` 或 `PTB_KNOWLEDGE_DB` 指向自己的兼容索引。客户端模型本身是否联网取决于客户端设置。
 
-## 安装到智能体
+## 数据口径
 
-把含有 `SKILL.md` 和 `scripts` 的整个目录命名为 `ptb-knowledge`，放到客户端的技能目录。Codex 可使用 `~/.codex/skills/ptb-knowledge/`。重新载入技能后试试下面的指令。
+本版共 63,653 条来源记录。记录可能来自多处，默认查询会合并相同表达并过滤超出普通写作范围的内容。
 
-> 使用 $ptb-knowledge，找一个限定实验结果适用范围的俄语表达，并解释它的使用条件。
+| 内容 | 记录数 |
+|---|---:|
+| 句式模板（13,247 种不同文本） | 37,386 |
+| 精读原句（6,966 种不同文本） | 6,988 |
+| 历史语料摘录 | 17,011 |
+| 短搭配 | 1,055 |
+| 句间展开 | 875 |
+| 跨章承接 | 86 |
+| 篇章结构 | 26 |
+| 方法与变体 | 70 |
+| 场景检索词 | 49 |
+| 待审候选，仅限单独审计 | 107 |
 
-## 示例与本地库
-
-公开包包含 19 个原创教学示例，覆盖九类查询。默认输出 `mode=demo`。示例没有真实论文出处，不能作为文献证据。公开包不含私有论文、原句库或访问凭证。
-
-已有兼容的私有索引时，通过 `--db /path/to/ptb.sqlite` 或环境变量 `PTB_KNOWLEDGE_DB` 指定文件。脚本只读打开索引，输出 `mode=local`。检索本身不访问网络。模型客户端如何处理返回结果取决于其隐私设置。
-
-详见 [技能指令](SKILL.md)。历史版本保留在 Git 提交记录中。
+用 `--id` 和 `--detail` 查看命中记录的出处和使用条件。来源编号、页码、原段锚及审核标识供回查。包中没有论文 PDF、个人目录、服务器代码或完整审稿档案。场景词不能充当专业词典，逐句审核也不能替代整篇验收。引用时请核对原始文献。详见 [技能指令](SKILL.md)。
